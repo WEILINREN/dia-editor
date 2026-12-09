@@ -1,0 +1,1028 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>便ダイヤ编辑器</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f6f6f4; --surface:#fcfcfb; --surface-2:#f0efec; --line:#dedcd6; --line-2:#c9c7c0;
+  --text:#0b0b0b; --text-2:#52514e; --text-3:#8a8983;
+  --accent:#2a78d6; --accent-soft:#2a78d61f;
+  --err:#d03b3b; --err-soft:#e3494822; --warn:#a86f00; --warn-soft:#eda10026; --ok:#008300;
+  --seq:#2a78d6;
+  --k-drive:#2a78d6; --k-load:#eb6834; --k-wait:#1baf7a; --k-rest:#eda100; --k-other:#e87ba4;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#121211; --surface:#1a1a19; --surface-2:#242422; --line:#33332f; --line-2:#46463f;
+    --text:#f0efec; --text-2:#c3c2b7; --text-3:#8d8c84;
+    --accent:#3987e5; --accent-soft:#3987e526;
+    --err:#e66767; --err-soft:#e6676729; --warn:#d9a030; --warn-soft:#c9850029; --ok:#0ca30c;
+    --seq:#3987e5;
+    --k-drive:#3987e5; --k-load:#d95926; --k-wait:#199e70; --k-rest:#c98500; --k-other:#d55181;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#121211; --surface:#1a1a19; --surface-2:#242422; --line:#33332f; --line-2:#46463f;
+  --text:#f0efec; --text-2:#c3c2b7; --text-3:#8d8c84;
+  --accent:#3987e5; --accent-soft:#3987e526;
+  --err:#e66767; --err-soft:#e6676729; --warn:#d9a030; --warn-soft:#c9850029; --ok:#0ca30c;
+  --seq:#3987e5;
+  --k-drive:#3987e5; --k-load:#d95926; --k-wait:#199e70; --k-rest:#c98500; --k-other:#d55181;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Hiragino Sans","PingFang SC","Noto Sans CJK JP","Yu Gothic UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--surface);border:1px solid var(--line-2);border-radius:6px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger:hover{border-color:var(--err);color:var(--err)}
+button.mini{padding:0 6px;font-size:12px;line-height:20px}
+input[type=text],input[type=number],input[type=date],select,textarea{background:var(--surface);border:1px solid var(--line-2);border-radius:5px;padding:3px 5px}
+header{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:15px;margin:0;font-weight:650;white-space:nowrap}
+header .sp{flex:1}
+nav{display:flex;gap:2px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{border:none;border-bottom:2px solid transparent;border-radius:0;background:none;padding:8px 12px;color:var(--text-2)}
+nav button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--err);color:#fff;font-size:11px;text-align:center;margin-left:4px}
+.badge.zero{background:var(--surface-2);color:var(--text-3)}
+main{flex:1;min-height:0;display:flex}
+section.tab{display:none;flex:1;min-width:0;min-height:0}
+section.tab.on{display:flex}
+.hint{color:var(--text-3);font-size:12px}
+.pad{padding:16px}
+.scroll{flex:1;min-width:0;overflow:auto}
+
+/* ---------- 编辑页 ---------- */
+#routeList{flex:0 0 220px;border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0}
+#routeList .items{flex:1;overflow:auto}
+#routeList .it{padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+#routeList .it:hover{background:var(--accent-soft)}
+#routeList .it.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+#routeList .it .t{font-weight:600;font-size:12px;line-height:1.35}
+#routeList .it .s{font-size:11px;color:var(--text-3)}
+#routeList .acts{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-top:1px solid var(--line)}
+@media (max-width:760px){#routeList{flex-basis:150px}}
+#editMain{flex:1;min-width:0;overflow:auto}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;left:0;z-index:20}
+.toolbar label{display:flex;align-items:center;gap:4px;color:var(--text-2)}
+
+/* 纸面（与现行 Excel 版式一致，始终白底） */
+.sheetWrap{padding:16px;overflow-x:auto}
+.sheet{background:#fff;color:#000;width:1290px;padding:18px 22px;margin:0 auto;box-shadow:0 1px 4px #0002;font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif}
+.sheet .top{display:flex;align-items:flex-start;gap:16px}
+.sheet .dbox{border:1.5px solid #000;padding:2px 8px;text-align:center;font-size:12px;line-height:1.25}
+.sheet .ttl{font-size:19px;font-weight:700;text-decoration:underline;margin-top:6px}
+.sheet .office{color:#d00;text-decoration:underline;font-size:13px;margin-top:4px}
+.sheet .legend{display:flex;gap:18px;align-items:center;font-size:12px;margin:8px 0 4px 190px}
+.sheet .legend i{display:inline-block;width:22px;height:13px;border:1px solid #000;vertical-align:-2px;margin-right:4px}
+.sheet .stamps{margin-left:auto;display:flex;gap:16px;font-size:11px;text-align:right}
+.sheet .stamps table{border-collapse:collapse;margin-top:4px;margin-left:auto}
+.sheet .stamps td{border:1px solid #000;width:46px;text-align:center;padding:1px}
+.sheet .stamps td.sg{height:40px;color:#d22;font-size:13px;writing-mode:vertical-rl;letter-spacing:2px;vertical-align:middle}
+table.meta{border-collapse:collapse;font-size:12px;margin:4px 0 8px}
+table.meta td{border:1px solid #000;padding:1px 6px;white-space:nowrap;text-align:center}
+table.meta td.k{background:#f2f2f2}
+table.meta td.hl{background:#fff36a}
+table.rev{border-collapse:collapse;font-size:12px;margin-top:8px}
+table.rev td,table.rev th{border:1px solid #000;padding:1px 8px;min-width:60px;height:18px;font-weight:400}
+table.rev th{background:#f2f2f2}
+svg.dg{display:block;margin-top:4px;user-select:none}
+svg.dg g.stop{cursor:grab}
+svg.dg g.stop:hover .box{stroke:#2a78d6;stroke-width:2}
+svg.dg g.stop.sel .box{stroke:#2a78d6;stroke-width:2.5}
+svg.dg g.stop.dragging{cursor:grabbing;opacity:.75}
+
+/* 停车明细表 */
+.shiftBlock{margin:0 16px 16px;background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:auto}
+.shiftBlock h3{margin:0;padding:8px 12px;font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.shiftBlock h3 .kpi{font-weight:400;color:var(--text-2);font-size:12px}
+table.st{border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;width:100%}
+table.st th{color:var(--text-2);font-weight:500;padding:4px 4px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;background:var(--surface-2)}
+table.st td{padding:2px 3px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.st tr.sel td{background:var(--accent-soft)}
+table.st input,table.st select{padding:2px 4px;border-color:var(--line)}
+table.st input.t{width:52px;text-align:center}
+table.st input.acts{width:118px}
+table.st input.w2{width:44px}
+table.st input.w3{width:62px}
+table.st input.note{width:150px}
+table.st input.bad,table.st select.bad{border-color:var(--err);background:var(--err-soft)}
+table.st .calc{color:var(--text-2);text-align:right;min-width:40px}
+table.st .calc.bad{color:var(--err);font-weight:600}
+table.st select.loc{max-width:190px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px;border:1px solid #0003}
+
+/* 表单 */
+.formgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 14px;padding:12px 16px}
+.formgrid label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--text-2)}
+details.box{margin:0 16px 16px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+details.box > summary{padding:8px 12px;cursor:pointer;font-weight:600}
+
+/* 分析 */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.card .k{color:var(--text-2);font-size:12px}
+.card .v{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+.card .v small{font-size:12px;font-weight:400;color:var(--text-2);margin-left:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:16px;overflow:auto}
+.panel h3{margin:0 0 8px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.panel h3 .hint{font-weight:400}
+table.tb{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px}
+table.tb th,table.tb td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.tb th{color:var(--text-2);font-weight:500}
+table.tb .l{text-align:left}
+table.heat td{text-align:center;min-width:16px;padding:3px 0;border:1px solid var(--surface);font-size:11px}
+.legendRow{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-2);margin-bottom:6px}
+.issue{display:flex;gap:10px;align-items:baseline;padding:5px 2px;border-bottom:1px solid var(--line)}
+.issue.click{cursor:pointer}
+.issue.click:hover{background:var(--accent-soft)}
+.sev{font-size:11px;padding:1px 6px;border-radius:4px;font-weight:600;flex:0 0 auto}
+.sev.e{background:var(--err-soft);color:var(--err)}
+.sev.w{background:var(--warn-soft);color:var(--warn)}
+table.ed td{padding:3px 6px;border-bottom:1px solid var(--line)}
+.tip{position:fixed;pointer-events:none;z-index:50;background:var(--surface);color:var(--text);border:1px solid var(--line-2);border-radius:6px;padding:6px 8px;font-size:12px;box-shadow:0 4px 14px #0003;display:none;max-width:340px;line-height:1.5}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:7px 14px;border-radius:6px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99;max-width:90vw}
+#toast.on{opacity:.95}
+code{font-family:ui-monospace,Menlo,monospace;background:var(--surface-2);padding:0 4px;border-radius:3px;font-size:12px}
+
+@media print{
+  @page{size:A4 landscape;margin:6mm}
+  body{overflow:visible;height:auto;display:block;background:#fff}
+  header,nav,#routeList,.toolbar,.shiftBlock,details.box,#toast,.tip{display:none!important}
+  main,section.tab.on,#editMain{display:block!important;overflow:visible!important}
+  section.tab:not(#tab-edit){display:none!important}
+  .sheetWrap{padding:0}
+  .sheet{box-shadow:none;margin:0;zoom:.84}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>便ダイヤ编辑器</h1>
+  <span class="sp"></span>
+  <button id="btnNewProj">新建项目</button>
+  <button id="btnOpen">打开 JSON</button>
+  <button id="btnSave" class="primary">保存 JSON</button>
+  <button id="btnXlsx">导出 Excel（分析用）</button>
+  <button id="btnCsv">导出 CSV</button>
+  <input type="file" id="fileOpen" accept=".json" hidden>
+</header>
+<nav id="tabs">
+  <button data-tab="edit" class="on">ダイヤ编辑</button>
+  <button data-tab="analysis">数据分析</button>
+  <button data-tab="check">合规 · 数据检查 <span class="badge zero" id="issueBadge">0</span></button>
+  <button data-tab="master">発着地 · 系统</button>
+  <button data-tab="help">使用说明</button>
+</nav>
+<main>
+  <section class="tab on" id="tab-edit">
+    <aside id="routeList"><div class="items" id="routeItems"></div>
+      <div class="acts"><button id="btnNewRoute">＋ 新便</button><button id="btnDupRoute" title="复制当前便，用于做改善案并与现状比较">复制为改善案</button><button id="btnDelRoute" class="danger">删除</button></div>
+    </aside>
+    <div id="editMain">
+      <div class="toolbar">
+        <label>横轴 <select id="optHours"><option value="12">12 小时</option><option value="14">14 小时</option><option value="16">16 小时</option><option value="24">24 小时</option></select></label>
+        <label><input type="checkbox" id="optAllRows"> 显示全部発着地</label>
+        <label><input type="checkbox" id="optTimes"> 图上显示时刻</label>
+        <span class="hint">图上方块可左右拖动（5 分单位）；点击方块定位到明细行</span>
+        <span style="flex:1"></span>
+        <button id="btnUndo" title="Ctrl/⌘+Z">撤销</button><button id="btnRedo">重做</button>
+        <button id="btnPrint">打印 / PDF</button>
+      </div>
+      <div class="sheetWrap"><div class="sheet" id="sheet"></div></div>
+      <details class="box" id="hdrBox"><summary>表头信息（便コード・車格・承認・改定履歴 等）</summary><div id="hdrForm"></div></details>
+      <div id="shiftTables"></div>
+    </div>
+  </section>
+  <section class="tab" id="tab-analysis"><div class="scroll pad" id="anBody"></div></section>
+  <section class="tab" id="tab-check"><div class="scroll pad" id="checkBody"></div></section>
+  <section class="tab" id="tab-master"><div class="scroll pad" id="masterBody"></div></section>
+  <section class="tab" id="tab-help"><div class="scroll pad" id="helpBody"></div></section>
+</main>
+<div class="tip" id="tip"></div>
+<div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+'use strict';
+/* ==================================================================
+   数据模型（一个项目 = 多个便）
+   P = {
+     locations:[{id,name,sub,kind:'site'|'depot'}],        发着地主数据（显示顺序）
+     flows:[{id,name,color}],                               系统（图上带编号的彩色方块）
+     routes:[{ id,title,office,code,routeNo,startDate,vehicle,cars,transfer,crew,carrier,contact,
+               approvedDate,createdDate,shipperCo,shipperDept,shipperApprover,ownCo,ownDept,approver,reviewer,author,
+               hours, showAll, revisions:[{date,content,by}], remark,
+               shifts:[{id,name,axis(起点小时),km(申报距离),
+                        stops:[{id,loc,arr,dep,acts,flow,no,work,dock,dockColor,note,noteColor,road,km}]}] }]
+   }
+   时刻 = 运行日 0:00 起的分钟数（跨零点 > 1440）。
+   acts（作业内訳）：按顺序书写，如「休15 待30 荷25」；未写时整段停留视为荷役。
+   ================================================================== */
+const KEY = 'truck-dia-v1';
+const KINDS = {load:'荷役', wait:'待機', rest:'休憩', nap:'仮眠', other:'停車'};
+const KIND_ALIASES = [['荷役','load'],['荷','load'],['待機','wait'],['待','wait'],['休憩','rest'],['休','rest'],['仮眠','nap'],['眠','nap'],['その他','other'],['他','other']];
+const ROADS = ['一般道','有料道','仮眠'];
+const WORKS = ['','積','卸','積卸','空箱'];
+const NOTE_COLORS = {'':'无', green:'绿', red:'红', yellow:'黄', blue:'蓝'};
+const NOTE_FILL = {green:'#1e8a3a', red:'#c4231c', yellow:'#f6e04a', blue:'#1f3f8f'};
+const DOCK_FILL = {blue:'#1f3f8f', red:'#d8261c'};
+let P = null, ui = {tab:'edit', route:null, sel:null};
+let undoStack = [], redoStack = [], issues = [];
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad2 = n => String(n).padStart(2, '0');
+
+/* ---------- 时间 ---------- */
+function z2h(s){ return String(s).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/：/g, ':').replace(/．/g, '.').replace(/　/g, ' ').trim(); }
+function parseClock(v){
+  if (typeof v === 'number' && v > 0 && v < 2 && !Number.isInteger(v)) return Math.round(v * 1440);
+  const s = z2h(v ?? '');
+  let m = s.match(/^(\d{1,2})[:.時](\d{1,2})分?$/), h, mi;
+  if (m) { h = +m[1]; mi = +m[2]; }
+  else if (/^\d{3,4}$/.test(s)) { h = Math.floor(+s / 100); mi = +s % 100; }
+  else return null;
+  if (mi > 59 || h > 47) return null;
+  return h * 60 + mi;
+}
+const fmt = m => m == null ? '' : `${Math.floor(m / 60) % 24}:${pad2(((m % 60) + 60) % 60)}`;
+const fmtFull = m => m == null ? '' : `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+const fmtDur = m => m == null ? '' : `${m < 0 ? '-' : ''}${Math.floor(Math.abs(m) / 60)}:${pad2(Math.abs(m) % 60)}`;
+function parseActs(str){
+  const out = [], s = z2h(str || '');
+  if (!s) return {list: out};
+  for (const tok of s.split(/[\s,，、]+/).filter(Boolean)) {
+    const al = KIND_ALIASES.find(([a]) => tok.startsWith(a));
+    const n = al && tok.slice(al[0].length).replace(/^[:=]/, '').replace(/分$/, '');
+    if (!al || !/^\d+$/.test(n)) return {list: out, error: `无法识别「${tok}」（例：荷30 待15 休45）`};
+    out.push({k: al[1], min: +n});
+  }
+  return {list: out};
+}
+
+/* ---------- 辅助 ---------- */
+const route = () => P.routes.find(r => r.id === ui.route) || P.routes[0];
+const locById = id => P.locations.find(l => l.id === id);
+const flowById = id => P.flows.find(f => f.id === id);
+const isDepot = st => locById(st.loc)?.kind === 'depot';
+function findStop(sid){
+  for (const r of P.routes) for (const sh of r.shifts) { const i = sh.stops.findIndex(s => s.id === sid); if (i >= 0) return {r, sh, st: sh.stops[i], i}; }
+  return null;
+}
+function normalizeShift(sh){
+  let prev = null;
+  for (const st of sh.stops) for (const k of ['arr', 'dep']) {
+    let v = st[k]; if (v == null) continue;
+    while (prev != null && v < prev - 720) v += 1440;
+    while (prev != null && v > prev + 720 && v >= 1440) v -= 1440;
+    st[k] = v; prev = v;
+  }
+}
+function segments(st){ // 停留期间的作业分段
+  if (st.arr == null || st.dep == null || isDepot(st)) return {segs: [], err: null};
+  const stay = st.dep - st.arr, p = parseActs(st.acts);
+  if (p.error) return {segs: [{k:'load', s:st.arr, e:st.dep}], err: p.error};
+  if (!p.list.length) return {segs: stay > 0 ? [{k:'load', s:st.arr, e:st.dep}] : [], err: null};
+  const segs = []; let t = st.arr;
+  for (const a of p.list) { segs.push({k:a.k, s:t, e:t + a.min}); t += a.min; }
+  let err = null;
+  if (t < st.dep) segs.push({k:'other', s:t, e:st.dep});
+  else if (t > st.dep) err = `内訳合计 ${t - st.arr} 分，超过停留时间 ${stay} 分`;
+  return {segs, err};
+}
+function shiftMetrics(sh){
+  const S = sh.stops, m = {drive:0, load:0, wait:0, rest:0, nap:0, other:0, km:0, stops:0, start:null, end:null, legs:[]};
+  if (!S.length) return m;
+  m.start = S[0].dep ?? S[0].arr; m.end = S[S.length - 1].arr ?? S[S.length - 1].dep;
+  S.forEach((st, i) => {
+    if (!isDepot(st)) m.stops++;
+    for (const g of segments(st).segs) m[g.k] += g.e - g.s;
+    if (i < S.length - 1) {
+      const nx = S[i + 1], d = (st.dep != null && nx.arr != null) ? nx.arr - st.dep : null;
+      if (d != null) { m.drive += d; m.legs.push({from: st, to: nx, min: d, road: st.road}); }
+      if (st.km != null && st.km !== '') m.km += +st.km;
+    }
+  });
+  m.bind = (m.start != null && m.end != null) ? m.end - m.start : null;   // 拘束（出庫〜帰庫）
+  m.work = m.bind != null ? m.bind - m.rest - m.nap : null;               // 実働（除休憩・仮眠）
+  m.kmUsed = m.km || +sh.km || 0;
+  return m;
+}
+function textOn(hex){ const c = hex.replace('#', ''); const r = parseInt(c.slice(0, 2), 16), g = parseInt(c.slice(2, 4), 16), b = parseInt(c.slice(4, 6), 16); return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#000' : '#fff'; }
+
+/* ---------- 示例数据：由「サンワ小原・ナルコ→TB猿投・藤岡便統合ダイヤ（現状時間）」转录 ---------- */
+function sampleProject(){
+  const L = {};
+  const locs = [
+    ['sanwa','サンワインダストリー㈱ 小原工場',''],['naruko','ナルコ',''],['fujioka','トヨタ紡織㈱ 藤岡工場',''],['f4','トヨタ紡織第4工場',''],
+    ['eigyo','TBLS 猿投営業所',''],['s5','トヨタ紡織㈱ 猿投工場 第５工場','（シート/W1）'],['s2','トヨタ紡織㈱ 猿投工場 第２工場','（号口補給/VH）'],
+    ['naiso','トヨタ紡織（株）内装機能工場','（トリム/WY）'],['chukei','TBLS 猿投事業所','第2部品中継'],['depot','壬輸送（車庫）','']
+  ].map(([k, name, sub]) => { const o = {id: uid(), name, sub, kind: k === 'depot' ? 'depot' : 'site'}; L[k] = o.id; return o; });
+  const F = {};
+  const flows = [['y','ナルコ・藤岡 → 猿投第5工場','#f3d81c'],['o','サンワ小原 ⇄ 内装機能工場','#c8641e'],['r','藤岡 → 第4工場','#e02b20'],['p','製品（中継 → サンワ小原）','#f0a830']]
+    .map(([k, name, color]) => { const o = {id: uid(), name, color}; F[k] = o.id; return o; });
+  const T = parseClock;
+  const S = (loc, arr, dep, acts, flow, no, work, extra = {}) => ({id: uid(), loc: L[loc], arr: arr ? T(arr) : null, dep: dep ? T(dep) : null, acts: acts || '', flow: flow ? F[flow] : '', no: no ?? '', work: work || '',
+    dock: '', dockColor: 'blue', note: '', noteColor: '', road: '一般道', km: null, ...extra});
+  const sh1 = {id: uid(), name: '1直', axis: 6, km: 120, stops: [
+    S('depot', null, '5:45'),
+    S('naiso', '6:05', '6:55', '荷35', 'o', '1', '卸'),
+    S('f4', '7:00', '7:10', '荷10', 'r', '1', '卸'),
+    S('s5', '7:15', '7:55', '荷30', 'y', '1', '卸'),
+    S('naruko', '8:00', '8:35', '荷35', 'y', '2', '積'),
+    S('sanwa', '9:00', '9:35', '荷20', 'o', '2', '積'),
+    S('s5', '10:00', '11:45', '荷40 休65', 'y', '2', '卸'),
+    S('naiso', '11:50', '12:15', '荷20', 'o', '2', '卸'),
+    S('fujioka', '12:20', '12:50', '荷25', 'y', '3', '積'),
+    S('s5', '12:55', '13:45', '待15 荷35', 'y', '3', '卸'),
+    S('sanwa', '14:25', '14:55', '荷20', 'o', '3', '積'),
+    S('fujioka', '15:25', '15:45', '荷15', 'r', '1', '積'),
+    S('fujioka', '15:55', '16:35', '荷40', 'y', '4', '積'),
+    S('depot', '16:55', null)]};
+  const sh2 = {id: uid(), name: '2直', axis: 17, km: 120, stops: [
+    S('depot', null, '17:05'),
+    S('naiso', '17:40', '18:10', '荷30', 'o', '3', '卸', {dock: 'T1'}),
+    S('s5', '18:15', '18:45', '荷30', 'y', '4', '卸', {dock: 'S5', note: 'W4受入②便台車納入', noteColor: 'red'}),
+    S('naruko', '18:55', '19:25', '荷30', 'y', '5', '積', {dock: '5ST'}),
+    S('sanwa', '20:00', '20:30', '荷30', 'o', '4', '積', {dock: '2ST', dockColor: 'red', note: 'TBLS猿投向け空箱引取', noteColor: 'green'}),
+    S('s5', '21:10', '22:25', '休45 荷30', 'y', '5', '卸', {dock: 'S2'}),
+    S('naiso', '22:30', '22:55', '荷25', 'o', '4', '卸', {dock: 'T1', note: '製品のみ納入 空引き無し', noteColor: 'yellow'}),
+    S('naruko', '23:15', '23:45', '荷30', 'y', '6', '積', {dock: '5ST'}),
+    S('chukei', '23:50', '0:00', '荷10', 'p', '', '積', {note: 'サンワ小原向け製品引取', noteColor: 'green'}),
+    S('s5', '0:05', '1:15', '休15 待30 荷25', 'y', '6', '卸', {dock: 'S4'}),
+    S('sanwa', '1:50', '2:15', '荷25', 'o', '1', '積', {dock: '2ST', dockColor: 'red'}),
+    S('naruko', '2:55', '3:30', '荷35', 'y', '1', '積', {dock: '5ST', note: 'W4受入①便台車引取', noteColor: 'red'}),
+    S('depot', '4:05', null)]};
+  [sh1, sh2].forEach(normalizeShift);
+  return {version: 2, locations: locs, flows, routes: [{
+    id: uid(), title: 'サンワ小原・ナルコ→TB猿投・藤岡便統合ダイヤ（現状時間）', office: 'TBLS猿投営業所', code: '', routeNo: '', startDate: '2026-11-02',
+    vehicle: '大型(9.6m)', cars: 1, transfer: '無', crew: 2, carrier: '名古屋東部（壬輸送', contact: '0565-31-2351',
+    approvedDate: '2026-10-28', createdDate: '2026-10-30', shipperCo: 'トヨタ紡織株式会社', shipperDept: '物流管理部', shipperApprover: '塚中',
+    ownCo: 'TBロジスティクス株式会社', ownDept: '猿投営業所', approver: '倉橋', reviewer: '松留', author: '吉村',
+    hours: 12, showAll: true, remark: '', revisions: [{date: '2026-11-02', content: 'サンワ小原・ナルコ統合便', by: '吉村'}],
+    shifts: [sh1, sh2]}]};
+}
+function blankRoute(){
+  const depot = P.locations.find(l => l.kind === 'depot');
+  const mk = (name, axis, a, b) => ({id: uid(), name, axis, km: null, stops: depot ? [
+    {id: uid(), loc: depot.id, arr: null, dep: a, acts: '', flow: '', no: '', work: '', dock: '', dockColor: 'blue', note: '', noteColor: '', road: '一般道', km: null},
+    {id: uid(), loc: depot.id, arr: b, dep: null, acts: '', flow: '', no: '', work: '', dock: '', dockColor: 'blue', note: '', noteColor: '', road: '一般道', km: null}] : []});
+  return {id: uid(), title: '新便ダイヤ', office: '', code: '', routeNo: '', startDate: '', vehicle: '大型', cars: 1, transfer: '無', crew: 1, carrier: '', contact: '',
+    approvedDate: '', createdDate: new Date().toISOString().slice(0, 10), shipperCo: '', shipperDept: '', shipperApprover: '', ownCo: '', ownDept: '', approver: '', reviewer: '', author: '',
+    hours: 12, showAll: false, remark: '', revisions: [], shifts: [mk('1直', 6, 360, 1020)]};
+}
+
+/* ---------- 保存 / 撤销 ---------- */
+let saveTimer;
+function persist(){ clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} }, 300); }
+function pushUndo(){ undoStack.push(JSON.stringify(P)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; }
+function undo(){ if (!undoStack.length) return toast('没有可撤销的操作'); redoStack.push(JSON.stringify(P)); P = JSON.parse(undoStack.pop()); changed(true); }
+function redo(){ if (!redoStack.length) return; undoStack.push(JSON.stringify(P)); P = JSON.parse(redoStack.pop()); changed(true); }
+function changed(full){ persist(); runChecks(); if (full) renderAll(); else { renderSheet(); renderRouteList(); refreshTables(); } }
+let toastTimer;
+function toast(msg){ const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2800); }
+function download(name, content, mime){ const a = document.createElement('a'); a.href = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], {type: mime})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+
+/* ==================================================================
+   纸面 + 运行图（SVG）
+   ================================================================== */
+const PXM = 1.4, LABW = 200, HEAD = 22, ROW = 44;
+function rowsFor(r){
+  if (r.showAll) return [...P.locations].sort((a, b) => (a.kind === 'depot') - (b.kind === 'depot'));
+  const used = new Set(r.shifts.flatMap(sh => sh.stops.map(s => s.loc)));
+  return P.locations.filter(l => used.has(l.id) || l.kind === 'depot').sort((a, b) => (a.kind === 'depot') - (b.kind === 'depot'));
+}
+function shiftSVG(r, sh){
+  const locs = rowsFor(r), yOf = new Map(locs.map((l, i) => [l.id, HEAD + i * ROW]));
+  const first = sh.stops[0] ? (sh.stops[0].dep ?? sh.stops[0].arr) : 360;
+  const t0 = (sh.axis ?? Math.floor(first / 60)) * 60, span = (r.hours || 12) * 60;
+  const W = LABW + span * PXM + 8, H = HEAD + locs.length * ROW + 1;
+  const X = m => LABW + (m - t0) * PXM;
+  const cid = 'c' + sh.id;
+  let s = `<svg class="dg" data-shift="${sh.id}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Hiragino Sans, Yu Gothic, Meiryo, sans-serif">
+  <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#000" stroke-width="2.2"/></pattern>
+  <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#fff"/><circle cx="2" cy="2" r=".9" fill="#000"/></pattern>
+  <pattern id="cross" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#fff"/><path d="M0 0L6 6M6 0L0 6" stroke="#555" stroke-width="1"/></pattern>
+  <clipPath id="${cid}"><rect x="${LABW - 26}" y="${HEAD}" width="${W - LABW + 26}" height="${H}"/></clipPath></defs>`;
+  s += `<rect x="0" y="0" width="${W}" height="${HEAD}" fill="#f3e600" stroke="#000" stroke-width="1.5"/>`;
+  s += `<text x="${LABW / 2}" y="16" text-anchor="middle" font-size="14" font-weight="700" letter-spacing="6">発着地</text>`;
+  for (let m = 0; m <= span; m += 30) s += `<text x="${X(t0 + m)}" y="15" text-anchor="middle" font-size="10.5" fill="${m === 0 ? '#d00' : '#000'}">${fmt(t0 + m)}</text>`;
+  // 行
+  locs.forEach((l, i) => {
+    const y = HEAD + i * ROW, dep = l.kind === 'depot';
+    s += `<rect x="0" y="${y}" width="${W}" height="${ROW}" fill="#fff" stroke="#000" stroke-width="1"/>`;
+    if (l.sub && l.sub.length <= 6 && !/^[（(]/.test(l.sub)) {
+      s += `<line x1="${LABW - 52}" x2="${LABW - 52}" y1="${y}" y2="${y + ROW}" stroke="#000"/><text x="${(LABW - 52) / 2}" y="${y + 27}" text-anchor="middle" font-size="12">${esc(l.name)}</text>`;
+      s += `<text x="${LABW - 26}" y="${y + 19}" text-anchor="middle" font-size="11">${esc(l.sub.slice(0, 2))}</text><text x="${LABW - 26}" y="${y + 35}" text-anchor="middle" font-size="11">${esc(l.sub.slice(2))}</text>`;
+    } else if (l.sub) s += `<text x="${LABW / 2}" y="${y + 18}" text-anchor="middle" font-size="12">${esc(l.name)}</text><text x="${LABW / 2}" y="${y + 35}" text-anchor="middle" font-size="12">${esc(l.sub)}</text>`;
+    else s += `<text x="${LABW / 2}" y="${y + (dep ? 36 : 18)}" text-anchor="middle" font-size="12" fill="${dep ? '#d00' : '#000'}">${esc(l.name)}</text>`;
+  });
+  for (let m = 0; m <= span; m += 5) {
+    const x = X(t0 + m), major = m % 30 === 0;
+    s += `<line x1="${x}" x2="${x}" y1="${HEAD}" y2="${H}" stroke="${major ? '#000' : '#9a9a9a'}" stroke-width="${major ? .9 : .45}"${major ? ' stroke-dasharray="4 3"' : ''}/>`;
+  }
+  s += `<line x1="${LABW}" x2="${LABW}" y1="0" y2="${H}" stroke="#000" stroke-width="1.5"/><g clip-path="url(#${cid})">`;
+  const yc = st => { const y = yOf.get(st.loc); return y == null ? null : (isDepot(st) ? y + ROW - 12 : y + 18); };
+  // 行驶线
+  sh.stops.forEach((st, i) => {
+    const nx = sh.stops[i + 1]; if (!nx || st.dep == null || nx.arr == null) return;
+    const y1 = yc(st), y2 = yc(nx); if (y1 == null || y2 == null) return;
+    const xa = X(st.dep), xb = X(nx.arr), d = `M${xa},${y1} L${xb},${y2}`;
+    if (st.road === '有料道') s += `<path d="${d}" stroke="#d2321e" stroke-width="4.2" fill="none"/><path d="${d}" stroke="#fff" stroke-width="1.4" fill="none"/>`;
+    else s += `<path d="${d}" stroke="#d2321e" stroke-width="1.2" fill="none"${st.road === '仮眠' ? ' stroke-dasharray="7 4" stroke-width="2"' : ''}/>`;
+  });
+  // 停车点
+  const notes = [];
+  const showT = $('#optTimes')?.checked;
+  for (const st of sh.stops) {
+    const y = yOf.get(st.loc); if (y == null) continue;
+    if (isDepot(st)) { const t = st.dep ?? st.arr; if (t != null) s += `<circle cx="${X(t)}" cy="${yc(st)}" r="4.5" fill="#e0201a"/>`; continue; }
+    if (st.arr == null || st.dep == null) continue;
+    const fl = flowById(st.flow), fc = fl?.color || '#cfcfcf', tc = textOn(fc);
+    const {segs} = segments(st);
+    let g = `<g class="stop${ui.sel === st.id ? ' sel' : ''}" data-sid="${st.id}">`;
+    g += `<rect x="${X(st.arr)}" y="${y + 6}" width="${Math.max(2, (st.dep - st.arr) * PXM)}" height="${ROW - 10}" fill="transparent"/>`;
+    for (const sg of segs) {
+      const x = X(sg.s), w = Math.max(1, (sg.e - sg.s) * PXM);
+      if (sg.k === 'load') {
+        g += `<rect class="box" x="${x}" y="${y + 9}" width="${w}" height="18" fill="${fc}" stroke="#c0392b" stroke-width=".8"/>`;
+        if (st.no !== '' && st.no != null) g += `<text x="${x + w / 2}" y="${y + 22}" text-anchor="middle" font-size="11" fill="${tc}" pointer-events="none">${esc(st.no)}</text>`;
+        g += `<rect x="${x - 3 * PXM}" y="${y + 27}" width="${w + 3 * PXM}" height="8" fill="#1d2b4a"/>`;
+      } else if (sg.k === 'rest' || sg.k === 'nap') {
+        g += `<rect class="box" x="${x}" y="${y + 9}" width="${w}" height="18" fill="url(#${sg.k === 'rest' ? 'hatch' : 'cross'})" stroke="#c0392b" stroke-width=".8"/>`;
+        if (w > 30) g += `<rect x="${x + w / 2 - 13}" y="${y + 11}" width="26" height="14" fill="#fff" opacity=".85"/><text x="${x + w / 2}" y="${y + 22}" text-anchor="middle" font-size="10.5" font-weight="700">${KINDS[sg.k]}</text>`;
+      } else if (sg.k === 'wait') {
+        g += `<rect class="box" x="${x}" y="${y + 9}" width="${w}" height="18" fill="url(#dots)" stroke="#c0392b" stroke-width=".8"/>`;
+        if (w > 30) g += `<rect x="${x + w / 2 - 13}" y="${y + 11}" width="26" height="14" fill="#fff" opacity=".85"/><text x="${x + w / 2}" y="${y + 22}" text-anchor="middle" font-size="10.5" font-weight="700">待機</text>`;
+      } else g += `<rect class="box" x="${x}" y="${y + 9}" width="${w}" height="18" fill="#fff" stroke="#999" stroke-dasharray="2 2"/>`;
+    }
+    if (showT) g += `<text x="${X(st.arr)}" y="${y + 7}" font-size="9" fill="#333">${fmt(st.arr)}</text><text x="${X(st.dep)}" y="${y + 7}" font-size="9" fill="#333" text-anchor="end">${fmt(st.dep)}</text>`;
+    g += '</g>';
+    s += g;
+    if (st.dock) {
+      const w = st.dock.length * 7.5 + 14, x = X(st.arr) + 6, yy = y + 34;
+      notes.push(`<path d="M${x + 6},${yy} L${x + 12},${yy - 7} L${x + 16},${yy} Z" fill="${DOCK_FILL[st.dockColor] || DOCK_FILL.blue}"/><rect x="${x}" y="${yy}" width="${w}" height="17" fill="${DOCK_FILL[st.dockColor] || DOCK_FILL.blue}" stroke="#000" stroke-width=".5"/><text x="${x + w / 2}" y="${yy + 12.5}" text-anchor="middle" font-size="11" fill="#fff">${esc(st.dock)}</text>`);
+    }
+    if (st.note) {
+      const fill = NOTE_FILL[st.noteColor] || '#fff', w = Math.min(260, [...st.note].length * 12 + 20), yy = y - 2;
+      const left = X(st.dep) + 14 + w > W - 4;  // 右侧放不下时放到左边
+      const x = left ? X(st.arr) - 14 - w : X(st.dep) + 14, ax = left ? X(st.arr) - 2 : X(st.dep) + 2, bx = left ? x + w - 2 : x + 2;
+      notes.push(`<path d="M${ax},${y + 16} L${bx},${yy + 10} L${bx},${yy + 20} Z" fill="${fill}" stroke="#333" stroke-width=".6"/><rect x="${x}" y="${yy}" width="${w}" height="24" rx="6" fill="${fill}" stroke="#333" stroke-width=".6"/><text x="${x + w / 2}" y="${yy + 16.5}" text-anchor="middle" font-size="11.5" fill="${textOn(fill)}">${esc(st.note)}</text>`);
+    }
+  }
+  s += notes.join('') + '</g></svg>';
+  return s;
+}
+function renderSheet(){
+  const r = route(); if (!r) { $('#sheet').innerHTML = '<p>没有便。点击左侧「＋ 新便」。</p>'; return; }
+  const ms = r.shifts.map(shiftMetrics);
+  const d = v => v ? v.replace(/-/g, '/') : '';
+  const dj = v => { if (!v) return ''; const [y, m, dd] = v.split('-'); return `${y}年${+m}月${+dd}日`; };
+  let h = `<div class="top"><div class="dbox">Diagram<br>${r.hours || 12}H×${r.shifts.length}</div><div><div class="ttl">${esc(r.title)}</div><div class="office">${esc(r.office)}</div></div>
+    <div class="stamps"><div>承認日:${dj(r.approvedDate)}<br>${esc(r.shipperCo)}<br>${esc(r.shipperDept)}<br><table><tr><td>承認</td></tr><tr><td class="sg">${esc(r.shipperApprover)}</td></tr></table></div>
+    <div>作成日:${dj(r.createdDate)}<br>${esc(r.ownCo)}<br>${esc(r.ownDept)}<br><table><tr><td>承認</td><td>審査</td><td>作成</td></tr><tr><td class="sg">${esc(r.approver)}</td><td class="sg">${esc(r.reviewer)}</td><td class="sg">${esc(r.author)}</td></tr></table></div></div></div>`;
+  h += `<div class="legend"><span><span style="color:#e0201a">●</span> 車庫</span><span><i style="background:#1d2b4a"></i>荷役</span><span><i style="background:repeating-linear-gradient(45deg,#000 0 2px,#fff 2px 5px)"></i>休憩</span><span><i style="background:radial-gradient(#000 30%,#fff 35%) 0 0/4px 4px"></i>待機</span>
+    <span><svg width="28" height="8"><line x1="0" x2="28" y1="4" y2="4" stroke="#d2321e" stroke-width="1.2"/></svg> 一般道</span><span><svg width="28" height="8"><line x1="0" x2="28" y1="4" y2="4" stroke="#d2321e" stroke-width="4"/><line x1="0" x2="28" y1="4" y2="4" stroke="#fff" stroke-width="1.3"/></svg> 有料道</span><span><svg width="28" height="8"><line x1="0" x2="28" y1="4" y2="4" stroke="#d2321e" stroke-width="2" stroke-dasharray="7 4"/></svg> 仮眠</span></div>`;
+  const shRows = r.shifts.map((sh, i) => `<tr><td class="k">${esc(sh.name)}時間</td><td>${fmt(ms[i].start)}</td><td>〜</td><td>${fmt(ms[i].end)}</td><td class="k">拘束時間</td><td class="hl">${fmtDur(ms[i].bind)}</td><td class="k">実働(除休憩)</td><td>${fmtDur(ms[i].work)}</td><td class="k">${esc(sh.name)}距離</td><td>${ms[i].kmUsed || ''} km</td></tr>`);
+  h += `<table class="meta"><tr><td class="k">便コード</td><td style="min-width:90px">${esc(r.code)}</td><td class="k">開始日</td><td class="hl">${d(r.startDate)}</td><td class="k">稼働</td><td>${r.shifts.length} 直</td><td class="k">車格</td><td>${esc(r.vehicle)}</td><td class="k">車数</td><td>${esc(r.cars)} 車</td><td class="k">乗継有無</td><td>${esc(r.transfer)}</td><td class="k">乗務員人数</td><td>${esc(r.crew)} 名</td></tr></table>
+    <div style="display:flex;gap:12px;align-items:flex-start"><table class="meta"><tr><td class="k" rowspan="${Math.max(1, r.shifts.length)}">ルートID<br>${esc(r.routeNo)}</td>${shRows[0]?.slice(4) || '<td></td></tr>'}${shRows.slice(1).join('')}</table>
+    <table class="meta"><tr><td class="k">実輸送会社名</td><td style="min-width:180px">${esc(r.carrier)}</td></tr><tr><td class="k">連絡先/携帯</td><td>${esc(r.contact)}</td></tr></table></div>`;
+  for (const sh of r.shifts) h += shiftSVG(r, sh);
+  h += `<div style="display:flex;gap:12px"><table class="rev"><tr><th>改定日</th><th style="min-width:200px">改定内容</th><th>改定者</th></tr>${[...r.revisions, {}, {}].slice(0, Math.max(3, r.revisions.length)).map(x => `<tr><td>${d(x.date)}</td><td>${esc(x.content)}</td><td>${esc(x.by)}</td></tr>`).join('')}</table><div style="font-size:12px;margin-top:8px">備考　${esc(r.remark)}</div></div>`;
+  $('#sheet').innerHTML = h;
+}
+
+/* ---------- 图上交互：点击定位 / 拖动 ---------- */
+function bindSheet(){
+  const sheet = $('#sheet'), tip = $('#tip');
+  let drag = null;
+  sheet.addEventListener('mousedown', e => {
+    const g = e.target.closest('g.stop'); if (!g) return;
+    e.preventDefault();
+    drag = {g, sid: g.dataset.sid, x0: e.clientX, delta: 0};
+  });
+  document.addEventListener('mousemove', e => {
+    if (drag) {
+      const svg = drag.g.ownerSVGElement, scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+      drag.delta = Math.round((e.clientX - drag.x0) / scale / PXM / 5) * 5;
+      drag.g.setAttribute('transform', `translate(${drag.delta * PXM},0)`);
+      drag.g.classList.toggle('dragging', drag.delta !== 0);
+      tip.innerHTML = drag.delta ? `${drag.delta > 0 ? '+' : ''}${drag.delta} 分` : ''; tip.style.display = drag.delta ? 'block' : 'none';
+      tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 10) + 'px';
+      return;
+    }
+    const g = e.target.closest?.('#sheet g.stop');
+    if (!g) { if (tip.dataset.on) { tip.style.display = 'none'; delete tip.dataset.on; } return; }
+    const f = findStop(g.dataset.sid); if (!f) return;
+    const st = f.st, fl = flowById(st.flow), sg = segments(st).segs;
+    tip.innerHTML = `<b>${esc(locById(st.loc)?.name)}</b><br>${fmt(st.arr)} 着 → ${fmt(st.dep)} 発（停留 ${st.dep - st.arr} 分）<br>`
+      + sg.map(x => `${KINDS[x.k]} ${fmt(x.s)}–${fmt(x.e)}`).join('<br>')
+      + (fl ? `<br><span class="sw" style="background:${fl.color}"></span>${esc(fl.name)} ${esc(st.no)}便 ${esc(st.work)}` : '') + (st.dock ? `<br>バース：${esc(st.dock)}` : '');
+    tip.style.display = 'block'; tip.dataset.on = 1; tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 10) + 'px';
+  });
+  document.addEventListener('mouseup', () => {
+    if (!drag) return;
+    const {sid, delta} = drag; drag = null; tip.style.display = 'none';
+    const f = findStop(sid); if (!f) return;
+    if (delta) {
+      pushUndo(); if (f.st.arr != null) f.st.arr += delta; if (f.st.dep != null) f.st.dep += delta;
+      normalizeShift(f.sh); ui.sel = sid; changed(); toast(`${locById(f.st.loc)?.name}：${delta > 0 ? '+' : ''}${delta} 分`);
+    } else { ui.sel = sid; renderSheet(); refreshTables(); const row = $(`tr[data-sid="${sid}"]`); row?.scrollIntoView({block: 'center', behavior: 'smooth'}); }
+  });
+}
+
+/* ==================================================================
+   停车明细表（编辑数据的主要入口）
+   ================================================================== */
+function opt(list, val){ return list.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(val ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join(''); }
+function shiftTable(r, sh, si){
+  const m = shiftMetrics(sh);
+  const locOpts = P.locations.map(l => [l.id, l.name + (l.sub ? ' ' + l.sub : '')]);
+  const flowOpts = [['', '—'], ...P.flows.map(f => [f.id, f.name])];
+  let h = `<div class="shiftBlock" data-shift="${sh.id}"><h3><input type="text" data-shf="name" data-shift="${sh.id}" value="${esc(sh.name)}" style="width:60px;font-weight:600">
+    <span class="kpi">出庫 ${fmt(m.start)} → 帰庫 ${fmt(m.end)} ｜ 拘束 ${fmtDur(m.bind)} ｜ 実働 ${fmtDur(m.work)} ｜ 運転 ${fmtDur(m.drive)} ｜ 荷役 ${fmtDur(m.load)} ｜ 待機 ${fmtDur(m.wait)} ｜ 休憩 ${fmtDur(m.rest + m.nap)} ｜ 停车 ${m.stops} 处</span>
+    <span style="flex:1"></span><label class="hint">图起点 <input type="number" data-shf="axis" data-shift="${sh.id}" value="${sh.axis ?? ''}" style="width:50px"> 时</label>
+    <label class="hint">申报距离 <input type="number" data-shf="km" data-shift="${sh.id}" value="${sh.km ?? ''}" style="width:60px"> km</label>
+    <button class="mini danger" data-act="delShift" data-shift="${sh.id}">删除此直</button></h3>
+    <table class="st"><thead><tr><th>#</th><th>発着地</th><th>着</th><th>発</th><th>停留</th><th title="按顺序：荷=荷役 待=待機 休=休憩 眠=仮眠 他=其他，数字为分钟。空白=全部为荷役">作业内訳 ⓘ</th><th>系统</th><th>便No</th><th>作業</th><th>バース</th><th>色</th><th>吹出し（备注）</th><th>色</th><th>→下一站 道路</th><th>km</th><th>走行</th><th></th></tr></thead><tbody>`;
+  sh.stops.forEach((st, i) => {
+    const dep = isDepot(st), nx = sh.stops[i + 1], sg = segments(st);
+    const stay = st.arr != null && st.dep != null ? st.dep - st.arr : null;
+    const drive = nx && st.dep != null && nx.arr != null ? nx.arr - st.dep : null;
+    const a = `data-sid="${st.id}"`;
+    h += `<tr data-sid="${st.id}"${ui.sel === st.id ? ' class="sel"' : ''}><td class="hint">${i + 1}</td>
+      <td><select class="loc" ${a} data-f="loc">${opt(locOpts, st.loc)}</select></td>
+      <td><input class="t${stay != null && stay < 0 ? ' bad' : ''}" ${a} data-f="arr" value="${fmt(st.arr)}"${dep && i === 0 ? ' placeholder="—"' : ''}></td>
+      <td><input class="t${stay != null && stay < 0 ? ' bad' : ''}" ${a} data-f="dep" value="${fmt(st.dep)}"${dep && i === sh.stops.length - 1 ? ' placeholder="—"' : ''}></td>
+      <td class="calc${stay != null && stay < 0 ? ' bad' : ''}">${stay ?? ''}</td>
+      <td><input class="acts${sg.err ? ' bad' : ''}" ${a} data-f="acts" value="${esc(st.acts)}" title="${esc(sg.err || '')}"${dep ? ' disabled' : ''} placeholder="${dep ? '' : '荷役'}"></td>
+      <td><select ${a} data-f="flow" style="max-width:150px">${opt(flowOpts, st.flow)}</select></td>
+      <td><input class="w2" ${a} data-f="no" value="${esc(st.no)}"></td>
+      <td><select ${a} data-f="work">${opt(WORKS.map(w => [w, w || '—']), st.work)}</select></td>
+      <td><input class="w3" ${a} data-f="dock" value="${esc(st.dock)}"></td>
+      <td><select ${a} data-f="dockColor">${opt([['blue', '蓝'], ['red', '红']], st.dockColor)}</select></td>
+      <td><input class="note" ${a} data-f="note" value="${esc(st.note)}"></td>
+      <td><select ${a} data-f="noteColor">${opt(Object.entries(NOTE_COLORS), st.noteColor)}</select></td>
+      <td>${nx ? `<select ${a} data-f="road">${opt(ROADS.map(x => [x, x]), st.road)}</select>` : ''}</td>
+      <td>${nx ? `<input class="w2" type="number" step="0.1" ${a} data-f="km" value="${st.km ?? ''}">` : ''}</td>
+      <td class="calc${drive != null && drive < 0 ? ' bad' : ''}">${drive ?? ''}</td>
+      <td><button class="mini" data-act="ins" ${a} title="在下方插入">＋</button> <button class="mini" data-act="up" ${a}>↑</button> <button class="mini" data-act="down" ${a}>↓</button> <button class="mini danger" data-act="del" ${a}>×</button></td></tr>`;
+  });
+  h += `</tbody></table><div style="padding:6px 10px" class="hint">时刻可输入 <code>545</code> <code>5:45</code>；跨零点直接写 <code>0:05</code> 会自动接续。可从 Excel 复制多行（列顺序：発着地 / 着 / 発 / 内訳 / 系统 / 便No / 作業 / バース / 备注）粘贴到任意一行的「発着地」以外的输入框。</div></div>`;
+  return h;
+}
+function renderTables(){
+  const r = route(); if (!r) { $('#shiftTables').innerHTML = ''; return; }
+  $('#shiftTables').innerHTML = r.shifts.map((sh, i) => shiftTable(r, sh, i)).join('')
+    + `<div style="margin:0 16px 24px"><button id="btnAddShift">＋ 添加一直</button></div>`;
+}
+function refreshTables(){ // 重新渲染并恢复焦点
+  const a = document.activeElement, key = a?.dataset?.sid ? `[data-sid="${a.dataset.sid}"][data-f="${a.dataset.f}"]` : null;
+  const ss = a?.selectionStart;
+  renderTables();
+  if (key) { const el = $('#shiftTables ' + key); if (el) { el.focus({preventScroll: true}); try { if (ss != null) el.setSelectionRange(ss, ss); } catch (e) {} } }
+}
+function commitField(st, sh, f, raw){
+  if (f === 'arr' || f === 'dep') {
+    if (String(raw).trim() === '') st[f] = null;
+    else { const v = parseClock(raw); if (v == null) { toast(`无法识别的时刻「${raw}」`); return false; } st[f] = v; }
+    normalizeShift(sh); return true;
+  }
+  if (f === 'km') { st.km = raw === '' ? null : +raw; return true; }
+  if (f === 'acts') { const p = parseActs(raw); if (p.error) toast(p.error); st.acts = z2h(raw); return true; }
+  st[f] = typeof raw === 'string' && !['loc', 'flow'].includes(f) ? raw.trim() : raw; return true;
+}
+function newStopAfter(sh, i){
+  const prev = sh.stops[i], site = P.locations.find(l => l.kind !== 'depot');
+  const arr = prev ? ((prev.dep ?? prev.arr ?? 360) + 20) : 360;
+  return {id: uid(), loc: site?.id || prev?.loc, arr, dep: arr + 30, acts: '', flow: '', no: '', work: '', dock: '', dockColor: 'blue', note: '', noteColor: '', road: '一般道', km: null};
+}
+function bindTables(){
+  const box = $('#shiftTables');
+  box.addEventListener('change', e => {
+    const el = e.target, r = route();
+    if (el.dataset.shf) {
+      const sh = r.shifts.find(s => s.id === el.dataset.shift); pushUndo();
+      sh[el.dataset.shf] = el.dataset.shf === 'name' ? el.value.trim() : (el.value === '' ? null : +el.value);
+      changed(); return;
+    }
+    if (!el.dataset.sid) return;
+    const f = findStop(el.dataset.sid); if (!f) return;
+    pushUndo();
+    if (!commitField(f.st, f.sh, el.dataset.f, el.value)) { undoStack.pop(); el.value = fmt(f.st[el.dataset.f]); return; }
+    ui.sel = f.st.id;
+    persist(); runChecks(); renderSheet();
+    setTimeout(refreshTables, 0);
+  });
+  box.addEventListener('focusin', e => {
+    const sid = e.target.dataset?.sid; if (!sid || sid === ui.sel) return;
+    ui.sel = sid; $$('table.st tr.sel').forEach(tr => tr.classList.remove('sel')); e.target.closest('tr')?.classList.add('sel');
+    $$('#sheet g.stop.sel').forEach(g => g.classList.remove('sel')); $(`#sheet g.stop[data-sid="${sid}"]`)?.classList.add('sel');
+  });
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const r = route();
+    if (b.id === 'btnAddShift') {
+      pushUndo(); const last = r.shifts[r.shifts.length - 1];
+      const nb = blankRoute().shifts[0]; nb.name = `${r.shifts.length + 1}直`;
+      if (last) { const m = shiftMetrics(last); const st = (m.end ?? 1020) + 10; nb.axis = Math.floor(st / 60) % 24; nb.stops[0].dep = st % 1440; nb.stops[1].arr = st % 1440 + 600; }
+      r.shifts.push(nb); changed(true); return;
+    }
+    if (b.dataset.act === 'delShift') {
+      const sh = r.shifts.find(s => s.id === b.dataset.shift);
+      if (!confirm(`删除「${sh.name}」及其全部 ${sh.stops.length} 个停车点？`)) return;
+      pushUndo(); r.shifts = r.shifts.filter(s => s !== sh); changed(true); return;
+    }
+    const f = b.dataset.sid && findStop(b.dataset.sid); if (!f) return;
+    pushUndo();
+    const S = f.sh.stops, i = f.i;
+    if (b.dataset.act === 'ins') { const n = newStopAfter(f.sh, i); S.splice(i + 1, 0, n); ui.sel = n.id; }
+    else if (b.dataset.act === 'del') S.splice(i, 1);
+    else if (b.dataset.act === 'up' && i > 0) [S[i - 1], S[i]] = [S[i], S[i - 1]];
+    else if (b.dataset.act === 'down' && i < S.length - 1) [S[i + 1], S[i]] = [S[i], S[i + 1]];
+    normalizeShift(f.sh); changed();
+  });
+  box.addEventListener('paste', e => {
+    const el = e.target; if (!el.dataset?.sid || el.tagName !== 'INPUT') return;
+    const text = e.clipboardData.getData('text/plain'); if (!/[\t\n]/.test(text.trim())) return;
+    e.preventDefault();
+    const f = findStop(el.dataset.sid), rows = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
+    pushUndo();
+    let i = f.i, added = 0, bad = 0;
+    for (const cols of rows) {
+      let st = f.sh.stops[i];
+      if (!st || (i === f.sh.stops.length - 1 && isDepot(st))) { st = newStopAfter(f.sh, i - 1); f.sh.stops.splice(i, 0, st); added++; }
+      const [loc, arr, dep, acts, flow, no, work, dock, note] = cols.map(c => (c ?? '').trim());
+      if (loc) st.loc = matchLoc(loc);
+      if (arr !== undefined && arr !== '') { const v = parseClock(arr); v == null ? bad++ : st.arr = v; }
+      if (dep !== undefined && dep !== '') { const v = parseClock(dep); v == null ? bad++ : st.dep = v; }
+      if (acts) st.acts = acts;
+      if (flow) { const fl = P.flows.find(x => x.name === flow || x.name.includes(flow)); if (fl) st.flow = fl.id; }
+      if (no) st.no = no; if (work) st.work = work; if (dock) st.dock = dock; if (note) st.note = note;
+      i++;
+    }
+    normalizeShift(f.sh); changed(true);
+    toast(`已粘贴 ${rows.length} 行${added ? `（新增 ${added} 行）` : ''}${bad ? `，${bad} 个时刻无法识别` : ''}`);
+  });
+}
+function matchLoc(name){
+  const n = z2h(name).replace(/\s/g, '');
+  let l = P.locations.find(x => (x.name + x.sub).replace(/\s/g, '') === n || x.name.replace(/\s/g, '') === n) || P.locations.find(x => x.name.replace(/\s/g, '').includes(n) || n.includes(x.name.replace(/\s/g, '')));
+  if (!l) { l = {id: uid(), name, sub: '', kind: 'site'}; const di = P.locations.findIndex(x => x.kind === 'depot'); di >= 0 ? P.locations.splice(di, 0, l) : P.locations.push(l); }
+  return l.id;
+}
+
+/* ---------- 表头表单 ---------- */
+const HDR = [['title','标题（ダイヤ名）'],['office','営業所'],['code','便コード'],['routeNo','ルートID'],['startDate','開始日','date'],['vehicle','車格'],['cars','車数','number'],['transfer','乗継有無'],['crew','乗務員人数','number'],
+  ['carrier','実輸送会社名'],['contact','連絡先/携帯'],['approvedDate','承認日','date'],['shipperCo','承認側 会社'],['shipperDept','承認側 部署'],['shipperApprover','承認側 承認者'],
+  ['createdDate','作成日','date'],['ownCo','作成側 会社'],['ownDept','作成側 部署'],['approver','承認'],['reviewer','審査'],['author','作成'],['remark','備考']];
+function renderHdrForm(){
+  const r = route(); if (!r) { $('#hdrForm').innerHTML = ''; return; }
+  let h = '<div class="formgrid">' + HDR.map(([k, l, t]) => `<label>${l}<input type="${t || 'text'}" data-hdr="${k}" value="${esc(r[k])}"></label>`).join('') + '</div>';
+  h += `<div style="padding:0 16px 12px"><b style="font-size:12px">改定履歴</b><table class="ed">${r.revisions.map((x, i) => `<tr><td><input type="date" data-rev="${i}" data-k="date" value="${esc(x.date)}"></td><td><input type="text" data-rev="${i}" data-k="content" value="${esc(x.content)}" style="width:260px"></td><td><input type="text" data-rev="${i}" data-k="by" value="${esc(x.by)}" style="width:90px"></td><td><button class="mini danger" data-revdel="${i}">×</button></td></tr>`).join('')}</table>
+    <button class="mini" id="btnAddRev">＋ 添加改定记录</button></div>`;
+  $('#hdrForm').innerHTML = h;
+}
+function bindHdrForm(){
+  const box = $('#hdrForm');
+  box.addEventListener('change', e => {
+    const el = e.target, r = route(); pushUndo();
+    if (el.dataset.hdr) r[el.dataset.hdr] = el.type === 'number' ? (el.value === '' ? '' : +el.value) : el.value;
+    else if (el.dataset.rev) r.revisions[+el.dataset.rev][el.dataset.k] = el.value;
+    changed();
+  });
+  box.addEventListener('click', e => {
+    const r = route();
+    if (e.target.id === 'btnAddRev') { pushUndo(); r.revisions.push({date: new Date().toISOString().slice(0, 10), content: '', by: ''}); changed(); renderHdrForm(); }
+    if (e.target.dataset.revdel) { pushUndo(); r.revisions.splice(+e.target.dataset.revdel, 1); changed(); renderHdrForm(); }
+  });
+}
+
+/* ---------- 便列表 ---------- */
+function renderRouteList(){
+  $('#routeItems').innerHTML = P.routes.map(r => {
+    const ms = r.shifts.map(shiftMetrics), bind = ms.reduce((a, m) => a + (m.bind || 0), 0);
+    return `<div class="it${r.id === route()?.id ? ' on' : ''}" data-rid="${r.id}"><div class="t">${esc(r.title)}</div><div class="s">${esc(r.code || '')} ${r.shifts.length}直 · 拘束合计 ${fmtDur(bind)} · ${esc(r.vehicle)}</div></div>`;
+  }).join('') || '<p class="pad hint">没有便</p>';
+  const r = route();
+  if (r) { $('#optHours').value = String(r.hours || 12); $('#optAllRows').checked = !!r.showAll; }
+}
+function bindRouteList(){
+  $('#routeItems').addEventListener('click', e => { const it = e.target.closest('.it'); if (!it) return; ui.route = it.dataset.rid; ui.sel = null; renderAll(); });
+  $('#btnNewRoute').onclick = () => { pushUndo(); const r = blankRoute(); P.routes.push(r); ui.route = r.id; changed(true); $('#hdrBox').open = true; };
+  $('#btnDupRoute').onclick = () => {
+    const r = route(); if (!r) return; pushUndo();
+    const c = JSON.parse(JSON.stringify(r)); c.id = uid(); c.title = r.title.replace(/（現状時間）|（現状）/, '') + '（改善案）';
+    c.shifts.forEach(sh => { sh.id = uid(); sh.stops.forEach(st => st.id = uid()); });
+    c.revisions = [...c.revisions, {date: new Date().toISOString().slice(0, 10), content: '改善案作成', by: ''}];
+    P.routes.push(c); ui.route = c.id; changed(true); toast('已复制为改善案，可在「数据分析」中与原便对比');
+  };
+  $('#btnDelRoute').onclick = () => { const r = route(); if (!r || !confirm(`删除便「${r.title}」？`)) return; pushUndo(); P.routes = P.routes.filter(x => x !== r); ui.route = P.routes[0]?.id; changed(true); };
+  $('#optHours').onchange = e => { const r = route(); pushUndo(); r.hours = +e.target.value; changed(); };
+  $('#optAllRows').onchange = e => { const r = route(); pushUndo(); r.showAll = e.target.checked; changed(); };
+  $('#optTimes').onchange = renderSheet;
+  $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo;
+  $('#btnPrint').onclick = () => window.print();
+  document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+    e.preventDefault(); e.shiftKey ? redo() : undo();
+  });
+}
+
+/* ==================================================================
+   合规 · 数据检查
+   ================================================================== */
+function runChecks(){
+  issues = [];
+  const add = (sev, msg, r, sid) => issues.push({sev, msg, rid: r?.id, sid});
+  for (const r of P.routes) for (const sh of r.shifts) {
+    const tag = `[${r.title.slice(0, 18)}${r.title.length > 18 ? '…' : ''} / ${sh.name}]`;
+    const m = shiftMetrics(sh), S = sh.stops;
+    if (!S.length) { add('w', `${tag} 没有停车点`, r); continue; }
+    if (!isDepot(S[0])) add('w', `${tag} 第一行不是车库（出庫）`, r, S[0].id);
+    if (!isDepot(S[S.length - 1])) add('w', `${tag} 最后一行不是车库（帰庫）`, r, S[S.length - 1].id);
+    S.forEach((st, i) => {
+      const name = locById(st.loc)?.name || '?';
+      if (!isDepot(st) && (st.arr == null || st.dep == null)) add('e', `${tag} ${name}：着/発时刻未填`, r, st.id);
+      if (st.arr != null && st.dep != null && st.dep < st.arr) add('e', `${tag} ${name}：発 ${fmt(st.dep)} 早于着 ${fmt(st.arr)}`, r, st.id);
+      const sg = segments(st); if (sg.err) add('e', `${tag} ${name}：${sg.err}`, r, st.id);
+      const nx = S[i + 1];
+      if (nx && st.dep != null && nx.arr != null) {
+        const d = nx.arr - st.dep;
+        if (d < 0) add('e', `${tag} ${name} → ${locById(nx.loc)?.name}：到达早于出发（${d} 分）`, r, nx.id);
+        else if (d === 0 && st.loc !== nx.loc) add('w', `${tag} ${name} → ${locById(nx.loc)?.name}：行驶时间为 0 分`, r, nx.id);
+      }
+    });
+    // ---- 改善基準告示（2024年4月〜）简易判定 ----
+    if (m.bind != null) {
+      if (m.bind > 15 * 60) add('e', `${tag} 拘束時間 ${fmtDur(m.bind)} 超过 15 小时（改善基準告示 上限）`, r);
+      else if (m.bind > 13 * 60) add('w', `${tag} 拘束時間 ${fmtDur(m.bind)} 超过 13 小时（原则上限，需控制在每周 2 次以内）`, r);
+    }
+    if (m.drive > 9 * 60) add('w', `${tag} 運転時間 ${fmtDur(m.drive)} 超过 9 小时（2 日平均上限）`, r);
+    if (m.work != null && m.work > 8 * 60 && m.rest + m.nap < 60) add('e', `${tag} 実働 ${fmtDur(m.work)} 超过 8 小时，但休憩只有 ${m.rest + m.nap} 分（労基法要求 60 分以上）`, r);
+    // 连续运转 4 小时：只把 10 分钟以上的休憩・仮眠计为「中断」
+    let acc = 0, brk = 0;
+    S.forEach((st, i) => {
+      const nx = S[i + 1];
+      for (const g of segments(st).segs) {
+        if ((g.k === 'rest' || g.k === 'nap') && g.e - g.s >= 10) { brk += g.e - g.s; if (brk >= 30) { acc = 0; brk = 0; } }
+      }
+      if (nx && st.dep != null && nx.arr != null) {
+        acc += nx.arr - st.dep;
+        if (acc > 240) { add('e', `${tag} 到 ${locById(nx.loc)?.name}（${fmt(nx.arr)}）为止连续运转 ${fmtDur(acc)}，超过 4 小时（430 规则）`, r, nx.id); acc = 0; brk = 0; }
+      }
+    });
+  }
+  for (const r of P.routes) if (r.shifts.length >= 2 && +r.crew < r.shifts.length) {
+    // 同一乘务员连续值勤时检查休息期间
+    for (let i = 0; i < r.shifts.length - 1; i++) {
+      const a = shiftMetrics(r.shifts[i]), b = shiftMetrics(r.shifts[i + 1]);
+      if (a.end != null && b.start != null) { let gap = b.start - a.end; while (gap < 0) gap += 1440; if (gap < 9 * 60) add('w', `[${r.title.slice(0, 18)}] 乗務員 ${r.crew} 名少于直数，${r.shifts[i].name}→${r.shifts[i + 1].name} 间休息仅 ${fmtDur(gap)}（下限 9 小时）`, r); }
+    }
+  }
+  const nE = issues.filter(i => i.sev === 'e').length;
+  const b = $('#issueBadge'); b.textContent = issues.length; b.classList.toggle('zero', !nE);
+}
+function renderCheck(){
+  let h = `<div class="panel"><h3>检查结果 <span class="hint">点击条目跳转到对应的便和明细行</span></h3>`;
+  h += issues.length ? issues.map((x, i) => `<div class="issue click" data-i="${i}"><span class="sev ${x.sev}">${x.sev === 'e' ? '错误' : '注意'}</span><span>${esc(x.msg)}</span></div>`).join('') : '<p style="color:var(--ok)">✓ 未发现问题</p>';
+  h += `</div><div class="panel"><h3>判定规则</h3><ul class="hint" style="margin:0;padding-left:18px;line-height:1.8">
+    <li>拘束時間：每直 出庫〜帰庫。超过 13h 提示，超过 15h 错误（改善基準告示 2024 年 4 月施行）。</li>
+    <li>連続運転：行驶累计超过 4h 前，需有合计 30 分以上的中断（只计 10 分以上的休憩・仮眠；荷役・待機不计入）。</li>
+    <li>運転時間：每直超过 9h 提示。</li>
+    <li>休憩：実働超过 8h 时需 60 分以上（労働基準法第 34 条）。</li>
+    <li>休息期間：乗務員人数少于直数（同一人连续值勤）时，直与直之间需 9h 以上。</li>
+    <li>以上为简易判定，仅用于发现问题，正式判断请以法规原文为准。</li></ul></div>`;
+  $('#checkBody').innerHTML = h;
+}
+
+/* ==================================================================
+   数据分析
+   ================================================================== */
+const KCOL = [['drive','走行','--k-drive'],['load','荷役','--k-load'],['wait','待機','--k-wait'],['rest','休憩・仮眠','--k-rest'],['other','其他停車','--k-other']];
+function stackBar(m, max){
+  const v = {drive: m.drive, load: m.load, wait: m.wait, rest: m.rest + m.nap, other: m.other};
+  const W = 420, H = 16; let x = 0, s = `<svg width="${W}" height="${H}" style="display:block">`;
+  for (const [k, l, c] of KCOL) {
+    const w = v[k] / max * W; if (w <= 0) continue;
+    s += `<rect x="${x}" y="0" width="${Math.max(0, w - 2)}" height="${H}" rx="2" fill="var(${c})" data-tip="${l}：${fmtDur(v[k])}（${Math.round(v[k] / (m.bind || 1) * 100)}%）"/>`;
+    x += w;
+  }
+  return s + '</svg>';
+}
+function renderAnalysis(){
+  const all = P.routes.flatMap(r => r.shifts.map(sh => ({r, sh, m: shiftMetrics(sh)})));
+  if (!all.length) { $('#anBody').innerHTML = '<p class="hint">没有数据</p>'; return; }
+  const sum = k => all.reduce((a, x) => a + (x.m[k] || 0), 0);
+  const tb = sum('bind');
+  let h = `<div class="cards">
+    <div class="card"><div class="k">便 / 直</div><div class="v">${P.routes.length}<small>便 · ${all.length} 直</small></div></div>
+    <div class="card"><div class="k">车辆台数</div><div class="v">${P.routes.reduce((a, r) => a + (+r.cars || 0), 0)}<small>台</small></div></div>
+    <div class="card"><div class="k">拘束時間 合计</div><div class="v">${fmtDur(tb)}</div></div>
+    <div class="card"><div class="k">走行占比</div><div class="v">${Math.round(sum('drive') / (tb || 1) * 100)}<small>%</small></div></div>
+    <div class="card"><div class="k">待機 合计</div><div class="v">${fmtDur(sum('wait'))}<small>${Math.round(sum('wait') / (tb || 1) * 100)}%</small></div></div>
+    <div class="card"><div class="k">停车次数</div><div class="v">${sum('stops')}<small>处</small></div></div></div>`;
+
+  // 各直时间构成
+  const max = Math.max(...all.map(x => x.m.bind || 0), 1);
+  h += `<div class="panel"><h3>各便・各直的时间构成 <span class="hint">现状 / 改善案并列比较；悬停查看数值</span></h3>
+    <div class="legendRow">${KCOL.map(([, l, c]) => `<span><span class="sw" style="background:var(${c})"></span>${l}</span>`).join('')}</div>
+    <table class="tb"><tr><th class="l">便</th><th class="l">直</th><th>出庫</th><th>帰庫</th><th>拘束</th><th>実働</th><th>走行</th><th>荷役</th><th>待機</th><th>休憩</th><th>停车</th><th>距离</th><th>平均车速</th><th class="l">构成</th></tr>`;
+  for (const {r, sh, m} of all) h += `<tr><td class="l" title="${esc(r.title)}">${esc(r.title.length > 24 ? r.title.slice(0, 24) + '…' : r.title)}</td><td class="l">${esc(sh.name)}</td><td>${fmt(m.start)}</td><td>${fmt(m.end)}</td><td><b>${fmtDur(m.bind)}</b></td><td>${fmtDur(m.work)}</td><td>${fmtDur(m.drive)}</td><td>${fmtDur(m.load)}</td><td>${fmtDur(m.wait)}</td><td>${fmtDur(m.rest + m.nap)}</td><td>${m.stops}</td><td>${m.kmUsed || ''}</td><td>${m.kmUsed && m.drive ? (m.kmUsed / (m.drive / 60)).toFixed(1) : ''}</td><td class="l">${stackBar(m, max)}</td></tr>`;
+  h += '</table></div>';
+
+  // 发着地统计
+  const L = new Map();
+  for (const {r, sh} of all) for (const st of sh.stops) {
+    if (isDepot(st) || st.arr == null || st.dep == null) continue;
+    const o = L.get(st.loc) || {n: 0, stay: 0, load: 0, wait: 0, rest: 0, slotMap: Array.from({length: 48}, () => new Map())};
+    o.n++; o.stay += st.dep - st.arr;
+    for (const g of segments(st).segs) { if (g.k === 'load') o.load += g.e - g.s; else if (g.k === 'wait') o.wait += g.e - g.s; else if (g.k === 'rest' || g.k === 'nap') o.rest += g.e - g.s; }
+    for (let t = Math.floor(st.arr / 30) * 30; t < st.dep; t += 30) o.slotMap[((t / 30) % 48 + 48) % 48].set(r.id + sh.id, +r.cars || 1); // 同一车辆只计一次
+    L.set(st.loc, o);
+  }
+  const locRows = [...L.entries()].map(([id, o]) => ({l: locById(id), ...o, slots: o.slotMap.map(m => [...m.values()].reduce((a, b) => a + b, 0))})).sort((a, b) => b.wait - a.wait || b.stay - a.stay);
+  h += `<div class="panel"><h3>各発着地 <span class="hint">按待機时间排序 —— 待機多的地方是改善重点</span></h3><table class="tb"><tr><th class="l">発着地</th><th>到访次数</th><th>停留合计</th><th>平均停留(分)</th><th>荷役合计</th><th>平均荷役(分)</th><th>待機合计</th><th>休憩合计</th></tr>`;
+  for (const x of locRows) h += `<tr><td class="l">${esc(x.l?.name)} <span class="hint">${esc(x.l?.sub)}</span></td><td>${x.n}</td><td>${fmtDur(x.stay)}</td><td>${Math.round(x.stay / x.n)}</td><td>${fmtDur(x.load)}</td><td>${Math.round(x.load / x.n)}</td><td${x.wait ? ' style="color:var(--err);font-weight:600"' : ''}>${fmtDur(x.wait)}</td><td>${fmtDur(x.rest)}</td></tr>`;
+  h += '</table></div>';
+
+  // 在场台数热力图
+  const cmax = Math.max(1, ...locRows.flatMap(x => x.slots));
+  h += `<div class="panel"><h3>各発着地 在场台数（30 分单位，全部便合计） <span class="hint">用于发现バース拥挤的时间段；颜色越深台数越多</span></h3><table class="tb heat"><tr><th class="l">発着地</th>${Array.from({length: 48}, (_, i) => `<th style="padding:0;font-size:10px">${i % 2 ? '' : i / 2}</th>`).join('')}</tr>`;
+  for (const x of locRows) h += `<tr><td class="l">${esc(x.l?.name)}</td>${x.slots.map((n, i) => { const p = Math.round(n / cmax * 85); return `<td data-tip="${esc(x.l?.name)} ${Math.floor(i / 2)}:${i % 2 ? '30' : '00'}〜：${n} 台" style="background:${n ? `color-mix(in oklab, var(--seq) ${p + 15}%, var(--surface))` : 'transparent'};color:${p > 45 ? '#fff' : 'var(--text-2)'}">${n || ''}</td>`; }).join('')}</tr>`;
+  h += '</table></div>';
+
+  // 系统（便）统计：积→卸 前置时间
+  h += `<div class="panel"><h3>各系统的便数与积→卸时间 <span class="hint">按「系统 + 便No」配对「積」和「卸」；卸在次日时自动 +24h</span></h3><table class="tb"><tr><th class="l">系统</th><th class="l">便</th><th>便数</th><th>配对成功</th><th>积→卸 最短</th><th>平均</th><th>最长</th><th class="l">明细</th></tr>`;
+  for (const r of P.routes) for (const fl of P.flows) {
+    const occ = r.shifts.flatMap(sh => sh.stops.filter(st => st.flow === fl.id).map(st => ({st, sh})));
+    if (!occ.length) continue;
+    const byNo = new Map(); occ.forEach(o => { const k = o.st.no || '(无号)'; byNo.set(k, [...(byNo.get(k) || []), o]); });
+    const leads = [], det = [];
+    for (const [no, os] of byNo) {
+      const p = os.find(o => o.st.work === '積' || o.st.work === '積卸'), d = os.find(o => o.st.work === '卸' || (o.st.work === '積卸' && o !== p));
+      if (p && d) { let t = d.st.arr - p.st.dep; while (t < 0) t += 1440; leads.push(t); det.push(`${no}便 ${locById(p.st.loc)?.name.replace(/トヨタ紡織|（株）|㈱/g, '')} ${fmt(p.st.dep)}→${locById(d.st.loc)?.name.replace(/トヨタ紡織|（株）|㈱/g, '')} ${fmt(d.st.arr)}（${fmtDur(t)}）`); }
+    }
+    const avg = leads.length ? Math.round(leads.reduce((a, b) => a + b, 0) / leads.length) : null;
+    h += `<tr><td class="l"><span class="sw" style="background:${fl.color}"></span>${esc(fl.name)}</td><td class="l hint">${esc(r.title.slice(0, 14))}…</td><td>${byNo.size}</td><td>${leads.length}</td><td>${leads.length ? fmtDur(Math.min(...leads)) : '—'}</td><td>${avg != null ? fmtDur(avg) : '—'}</td><td>${leads.length ? fmtDur(Math.max(...leads)) : '—'}</td><td class="l hint" style="white-space:normal;min-width:320px">${esc(det.join(' ／ '))}</td></tr>`;
+  }
+  h += '</table></div>';
+  $('#anBody').innerHTML = h;
+}
+
+/* ==================================================================
+   主数据：発着地・系统
+   ================================================================== */
+function renderMaster(){
+  const used = id => P.routes.reduce((a, r) => a + r.shifts.reduce((b, sh) => b + sh.stops.filter(s => s.loc === id || s.flow === id).length, 0), 0);
+  let h = `<div class="panel"><h3>発着地 <span class="hint">顺序 = 运行图的行顺序（车库总在最下）</span></h3><table class="ed"><tr><th class="hint">#</th><th class="l">名称</th><th class="l">副标题（第二行）</th><th>种类</th><th>使用</th><th></th></tr>`;
+  P.locations.forEach((l, i) => h += `<tr><td class="hint">${i + 1}</td><td><input type="text" data-loc="${l.id}" data-f="name" value="${esc(l.name)}" style="width:240px"></td><td><input type="text" data-loc="${l.id}" data-f="sub" value="${esc(l.sub)}" style="width:150px"></td>
+    <td><select data-loc="${l.id}" data-f="kind">${opt([['site', '工厂・据点'], ['depot', '车库']], l.kind)}</select></td><td class="hint">${used(l.id)}</td>
+    <td><button class="mini" data-lmv="${l.id}" data-d="-1">↑</button> <button class="mini" data-lmv="${l.id}" data-d="1">↓</button> <button class="mini danger" data-ldel="${l.id}">删除</button></td></tr>`);
+  h += `</table><button id="btnAddLoc" style="margin-top:8px">＋ 添加発着地</button></div>`;
+  h += `<div class="panel"><h3>系统（图上带编号的彩色方块） <span class="hint">如「○○→△△」的物流系统；颜色与现行 Excel 一致即可</span></h3><table class="ed"><tr><th class="l">名称</th><th>颜色</th><th>使用</th><th></th></tr>`;
+  P.flows.forEach(f => h += `<tr><td><input type="text" data-flow="${f.id}" data-f="name" value="${esc(f.name)}" style="width:280px"></td><td><input type="color" data-flow="${f.id}" data-f="color" value="${f.color}"></td><td class="hint">${used(f.id)}</td><td><button class="mini danger" data-fdel="${f.id}">删除</button></td></tr>`);
+  h += `</table><button id="btnAddFlow" style="margin-top:8px">＋ 添加系统</button></div>`;
+  $('#masterBody').innerHTML = h;
+}
+function bindMaster(){
+  const box = $('#masterBody');
+  box.addEventListener('change', e => {
+    const el = e.target; pushUndo();
+    if (el.dataset.loc) locById(el.dataset.loc)[el.dataset.f] = el.value;
+    else if (el.dataset.flow) flowById(el.dataset.flow)[el.dataset.f] = el.value;
+    persist(); runChecks();
+  });
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const inUse = id => P.routes.some(r => r.shifts.some(sh => sh.stops.some(s => s.loc === id || s.flow === id)));
+    if (b.id === 'btnAddLoc') { pushUndo(); const di = P.locations.findIndex(x => x.kind === 'depot'); const l = {id: uid(), name: '新発着地', sub: '', kind: 'site'}; di >= 0 ? P.locations.splice(di, 0, l) : P.locations.push(l); }
+    else if (b.id === 'btnAddFlow') { pushUndo(); P.flows.push({id: uid(), name: '新系统', color: ['#f3d81c', '#c8641e', '#e02b20', '#2a78d6', '#1baf7a', '#6250d6'][P.flows.length % 6]}); }
+    else if (b.dataset.lmv) { const i = P.locations.findIndex(l => l.id === b.dataset.lmv), j = i + +b.dataset.d; if (j < 0 || j >= P.locations.length) return; pushUndo(); [P.locations[i], P.locations[j]] = [P.locations[j], P.locations[i]]; }
+    else if (b.dataset.ldel) { if (inUse(b.dataset.ldel)) return toast('该発着地仍被使用，无法删除'); pushUndo(); P.locations = P.locations.filter(l => l.id !== b.dataset.ldel); }
+    else if (b.dataset.fdel) { if (inUse(b.dataset.fdel)) return toast('该系统仍被使用，无法删除'); pushUndo(); P.flows = P.flows.filter(f => f.id !== b.dataset.fdel); }
+    else return;
+    persist(); renderMaster();
+  });
+}
+
+/* ==================================================================
+   导出（分析用）
+   ================================================================== */
+function stopRows(){
+  const out = [['便','便コード','開始日','直','順','発着地','種類','着','発','着_分','発_分','停留_分','荷役_分','待機_分','休憩_分','仮眠_分','其他_分','系統','便No','作業','バース','備考','次区間道路','次区間km','次区間走行_分']];
+  for (const r of P.routes) for (const sh of r.shifts) sh.stops.forEach((st, i) => {
+    const l = locById(st.loc), seg = {load: 0, wait: 0, rest: 0, nap: 0, other: 0}; segments(st).segs.forEach(g => seg[g.k] += g.e - g.s);
+    const nx = sh.stops[i + 1], drv = nx && st.dep != null && nx.arr != null ? nx.arr - st.dep : '';
+    out.push([r.title, r.code, r.startDate, sh.name, i + 1, (l?.name || '') + (l?.sub ? ' ' + l.sub : ''), l?.kind === 'depot' ? '車庫' : '拠点', fmtFull(st.arr), fmtFull(st.dep), st.arr ?? '', st.dep ?? '',
+      st.arr != null && st.dep != null ? st.dep - st.arr : '', seg.load, seg.wait, seg.rest, seg.nap, seg.other, flowById(st.flow)?.name || '', st.no, st.work, st.dock, st.note, nx ? st.road : '', nx ? (st.km ?? '') : '', drv]);
+  });
+  return out;
+}
+function activityRows(){ // 时间轴：一行 = 一段活动（走行/荷役/待機/休憩…）
+  const out = [['便','直','開始','終了','開始_分','終了_分','時間_分','活動','発着地','次の発着地','系統','便No']];
+  for (const r of P.routes) for (const sh of r.shifts) sh.stops.forEach((st, i) => {
+    const l = locById(st.loc)?.name || '';
+    for (const g of segments(st).segs) out.push([r.title, sh.name, fmtFull(g.s), fmtFull(g.e), g.s, g.e, g.e - g.s, KINDS[g.k], l, '', flowById(st.flow)?.name || '', st.no]);
+    const nx = sh.stops[i + 1];
+    if (nx && st.dep != null && nx.arr != null) out.push([r.title, sh.name, fmtFull(st.dep), fmtFull(nx.arr), st.dep, nx.arr, nx.arr - st.dep, '走行（' + st.road + '）', l, locById(nx.loc)?.name || '', '', '']);
+  });
+  return out;
+}
+function shiftRows(){
+  const out = [['便','便コード','車格','車数','乗務員','直','出庫','帰庫','拘束_分','実働_分','走行_分','荷役_分','待機_分','休憩_分','仮眠_分','其他_分','停車数','距離km']];
+  for (const r of P.routes) for (const sh of r.shifts) { const m = shiftMetrics(sh); out.push([r.title, r.code, r.vehicle, r.cars, r.crew, sh.name, fmtFull(m.start), fmtFull(m.end), m.bind, m.work, m.drive, m.load, m.wait, m.rest, m.nap, m.other, m.stops, m.kmUsed || '']); }
+  return out;
+}
+const toCsv = rows => '﻿' + rows.map(r => r.map(v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n');
+function exportXlsx(){
+  if (typeof XLSX === 'undefined') return toast('Excel 库未加载（需要联网），请改用「导出 CSV」');
+  const wb = XLSX.utils.book_new(), add = (rows, n) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), n);
+  add(shiftRows(), '直別集計'); add(stopRows(), '停車明細'); add(activityRows(), '活動時間軸');
+  add([['発着地', '副標題', '種類'], ...P.locations.map(l => [l.name, l.sub, l.kind === 'depot' ? '車庫' : '拠点'])], '発着地');
+  add([['系統', '色'], ...P.flows.map(f => [f.name, f.color])], '系統');
+  add([['便', ...HDR.map(x => x[1])], ...P.routes.map(r => [r.title, ...HDR.map(x => r[x[0]] ?? '')])], '便一覧');
+  XLSX.writeFile(wb, `便ダイヤ_分析用_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+/* ==================================================================
+   说明
+   ================================================================== */
+function renderHelp(){
+  $('#helpBody').innerHTML = `<div class="panel" style="max-width:900px"><h3>为什么要换成这种方式</h3>
+  <p>现行 Excel 中，运行图是用「图形」手工摆放的：方块的位置就是时刻，但 Excel 并不知道它代表几点几分，所以无法统计，修改一个时刻还要手工挪动后面所有的线和方块，表头的拘束时间也要手算。</p>
+  <p>本工具反过来：<b>只录入「停车明细表」中的数据</b>（发着地、着/発时刻、作业内訳、系统、便No…），运行图、表头的时间/拘束时间、合规检查、统计分析全部由数据自动生成。</p>
+  <h3>录入方法</h3><ul style="line-height:1.9">
+  <li>一行 = 在一个地点的一次停留。第一行和最后一行是车库（出庫 / 帰庫）。</li>
+  <li><b>作业内訳</b>：按发生顺序写「种类+分钟」，如 <code>荷40 休65</code>、<code>休15 待30 荷25</code>。荷=荷役，待=待機，休=休憩，眠=仮眠，他=其他。空白表示整段停留都是荷役；写的合计少于停留时间时，剩余部分记为「其他停車」。</li>
+  <li><b>系统 + 便No</b>：对应图上带编号的彩色方块。「作業」选 積 / 卸 后，可自动计算每一便从积货到卸货用了多久。</li>
+  <li><b>バース</b>：图上的蓝 / 红标签（如 5ST、S5、T1）。<b>吹出し</b>：图上的备注气泡。</li>
+  <li>在图上<b>左右拖动方块</b>可以以 5 分为单位调整时刻；行驶线和表头自动跟随。</li>
+  <li>「复制为改善案」后修改时刻，在「数据分析」中可以与现状逐项对比。</li>
+  <li>「打印 / PDF」输出 A4 横向，版式与现行 Excel 基本一致。</li></ul>
+  <h3>分析用数据</h3><p>「导出 Excel（分析用）」包含：<code>直別集計</code>（每直的拘束/走行/荷役/待機…）、<code>停車明細</code>（一行 = 一次停留）、<code>活動時間軸</code>（一行 = 一段活动，可直接做甘特图或数据透视表）、<code>便一覧</code> 等。</p>
+  <h3>数据保存</h3><p>数据自动保存在本浏览器中。请定期点击「保存 JSON」备份，与同事共享也用 JSON 文件（用「打开 JSON」读取）。本文件可离线使用；读写 .xlsx 需要联网加载解析库。</p></div>`;
+}
+
+/* ==================================================================
+   总控
+   ================================================================== */
+function renderAll(){
+  if (!route() && P.routes.length) ui.route = P.routes[0].id;
+  if (route()) ui.route = route().id;
+  renderRouteList();
+  if (ui.tab === 'edit') { renderSheet(); renderHdrForm(); renderTables(); }
+  else if (ui.tab === 'analysis') renderAnalysis();
+  else if (ui.tab === 'check') renderCheck();
+  else if (ui.tab === 'master') renderMaster();
+  else if (ui.tab === 'help') renderHelp();
+}
+function setTab(t){
+  ui.tab = t;
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $$('section.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + t));
+  renderAll();
+}
+function loadProject(d){
+  if (!d || !Array.isArray(d.routes) || !Array.isArray(d.locations)) throw new Error('文件格式不正确');
+  d.flows = d.flows || []; P = d; ui.route = P.routes[0]?.id; ui.sel = null; undoStack = []; redoStack = [];
+  persist(); runChecks(); renderAll();
+}
+function init(){
+  let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  P = d && d.routes ? d : sampleProject();
+  ui.route = P.routes[0]?.id;
+  bindSheet(); bindTables(); bindHdrForm(); bindRouteList(); bindMaster();
+  $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
+  $('#checkBody').addEventListener('click', e => {
+    const el = e.target.closest('.issue.click'); if (!el) return; const x = issues[+el.dataset.i];
+    if (x.rid) ui.route = x.rid; ui.sel = x.sid || null; setTab('edit');
+    if (x.sid) setTimeout(() => $(`tr[data-sid="${x.sid}"]`)?.scrollIntoView({block: 'center'}), 50);
+  });
+  const tip = $('#tip');
+  $('#anBody').addEventListener('mousemove', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.style.display = 'none'; return; } tip.textContent = t.dataset.tip; tip.style.display = 'block'; tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 12) + 'px'; });
+  $('#anBody').addEventListener('mouseleave', () => tip.style.display = 'none');
+  $('#btnSave').onclick = () => download(`便ダイヤ_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(P, null, 1), 'application/json');
+  $('#btnOpen').onclick = () => $('#fileOpen').click();
+  $('#fileOpen').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; try { loadProject(JSON.parse(await f.text())); toast(`已打开 ${f.name}`); } catch (err) { toast('打开失败：' + err.message); } e.target.value = ''; });
+  $('#btnNewProj').onclick = () => {
+    const ch = prompt('新建项目（当前数据将被覆盖，建议先「保存 JSON」）：\n1 = 空白项目（保留発着地・系统主数据）\n2 = 恢复示例数据', '1');
+    if (ch === '1') { const p = {version: 2, locations: P.locations, flows: P.flows, routes: []}; P = p; P.routes.push(blankRoute()); loadProject(P); }
+    else if (ch === '2') loadProject(sampleProject());
+  };
+  $('#btnXlsx').onclick = exportXlsx;
+  $('#btnCsv').onclick = () => { download('停車明細.csv', toCsv(stopRows()), 'text/csv'); setTimeout(() => download('直別集計.csv', toCsv(shiftRows()), 'text/csv'), 400); };
+  runChecks(); renderAll();
+}
+init();
+</script>
+</body>
+</html>
